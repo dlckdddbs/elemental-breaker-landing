@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엘리멘탈 브레이커</title>
+<meta name="description" content="불·물·풀 속성 상성을 읽고 공을 조준해, 턴마다 내려오는 벽돌을 깨는 세로형 웹 벽돌깨기 게임">
+<link rel="icon" href="images/icon.png">
+<style>
+  @font-face { font-family: 'Jua'; src: url('fonts/Jua-Regular.ttf') format('truetype'); font-display: swap; }
+
+  /* 시각 규칙 (Notion 기획노트의 값) */
+  :root {
+    --bg: #0B2345;        /* 배경: 메인색 */
+    --text: #FFFFFF;      /* 글자: 포인트색 */
+    --muted: #B8C3D6;     /* 흐린 글자 */
+    --line: #2A4068;      /* 선 */
+    --button: #FFD84D;    /* 버튼에만 사용 */
+    --radius: 8px;        /* 둥근 사각형 벽돌의 모서리 */
+    --title: 'Jua', 'Malgun Gothic', sans-serif;
+    --body: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--body); font-size: 17px; line-height: 1.7; word-break: keep-all; }
+  a { color: var(--text); }
+  img { display: block; max-width: 100%; }
+  h1, h2, h3 { font-family: var(--title); font-weight: 400; line-height: 1.2; margin: 0; }
+  h2 { font-size: 48px; margin-bottom: 40px; }
+  h3 { font-size: 28px; margin: 24px 0 8px; }
+  p { margin: 0 0 8px; }
+
+  section { min-height: 100vh; scroll-snap-align: start; display: flex; align-items: center; padding: 96px 160px 120px 64px; }
+  .wrap { width: 100%; max-width: 1040px; margin: 0 auto; }
+
+  /* 첫 화면 */
+  .hero { background: var(--bg) url('images/cover.png') right center / cover no-repeat; }
+  .hero .wrap { max-width: 1200px; }
+  .hero-text { max-width: 640px; }
+  .hero h1 { font-size: 88px; margin-bottom: 24px; white-space: nowrap; }
+  .hero .copy { font-family: var(--title); font-size: 40px; line-height: 1.35; }
+
+  /* 소개 */
+  .intro { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center; }
+  .intro img { border-radius: var(--radius); }
+  .intro ul { margin: 0 0 24px; padding-left: 20px; }
+  .tags { color: var(--muted); letter-spacing: .02em; margin-bottom: 24px; }
+  .maker { color: var(--muted); font-size: 15px; }
+
+  /* 특징: 선으로 나눈 세 칸 */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+  .features > div { padding: 32px 32px 0 0; }
+  .features > div + div { padding-left: 32px; border-left: 1px solid var(--line); }
+  .features img { border-radius: var(--radius); width: 100%; height: 340px; object-fit: cover; object-position: top; }
+  .features p { color: var(--muted); }
+
+  /* 한 판의 흐름: 흰 점선 조준선 위의 세 장면 */
+  .aimline { position: relative; display: flex; justify-content: space-between; margin: 8px 0 48px; padding: 0 4px; }
+  .aimline::before { content: ''; position: absolute; left: 0; right: 0; top: 23px; border-top: 4px dotted var(--text); opacity: .8; }
+  .aimline button { position: relative; background: var(--bg); border: 0; padding: 0 12px; color: var(--muted); font: 17px var(--body); cursor: pointer; text-align: center; }
+  .aimline button img { width: 48px; height: 48px; margin: 0 auto 8px; opacity: .45; }
+  .aimline button.on { color: var(--text); }
+  .aimline button.on img { opacity: 1; }
+  .scene h3 { font-size: 48px; margin: 0 0 16px; }
+  .scene p { font-size: 20px; }
+  .scene .when { color: var(--muted); font-size: 15px; }
+
+  /* 로드맵 */
+  table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+  th, td { text-align: left; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 400; font-size: 15px; }
+  td:first-child { font-family: var(--title); font-size: 20px; white-space: nowrap; }
+  .note { border-left: 4px solid var(--text); padding-left: 20px; }
+  .note b { font-family: var(--title); font-weight: 400; font-size: 20px; }
+
+  /* 자주 묻는 질문 */
+  .faq { display: grid; grid-template-columns: 1.3fr 1fr; gap: 56px; align-items: start; }
+  details { border-bottom: 1px solid var(--line); padding: 16px 0; }
+  details:first-of-type { border-top: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 700; list-style: none; }
+  summary::after { content: '+'; float: right; color: var(--muted); }
+  details[open] summary::after { content: '−'; }
+  details p { color: var(--muted); margin-top: 12px; }
+  .cta { border: 2px solid var(--line); border-radius: var(--radius); padding: 32px; }
+  .cta h3 { margin-top: 0; }
+  .cta p { color: var(--muted); margin-bottom: 24px; }
+  .btn { display: inline-block; padding: 12px 28px; border-radius: 999px; background: var(--button); color: var(--bg); font-weight: 700; text-decoration: none; white-space: nowrap; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 14px; }
+  footer a { color: var(--muted); }
+
+  /* 섹션 눈금: 흰 점선 조준선과 게임의 공 */
+  .ticks { position: fixed; right: 40px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 20px; z-index: 5; }
+  .ticks::before { content: ''; position: absolute; right: 9px; top: 10px; bottom: 10px; border-right: 3px dotted var(--text); opacity: .6; }
+  .ticks a { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 12px; color: var(--muted); text-decoration: none; font-size: 14px; height: 20px; }
+  .ticks a i { width: 20px; height: 20px; display: block; }
+  .ticks a.on { color: var(--text); }
+  .ticks a.on i { background: url('images/ball.png') center / contain no-repeat; }
+
+  /* 아래 고정 바 */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: space-between; align-items: center; padding: 12px 32px; background: var(--bg); border-top: 1px solid var(--line); }
+  .bar .name { font-family: var(--title); font-size: 22px; }
+  .bar .name span { font-family: var(--body); font-size: 14px; color: var(--muted); margin-left: 12px; }
+
+  /* 휴대폰: 섹션 고정을 풀고 위아래로 길게 */
+  @media (max-width: 768px) {
+    html { scroll-snap-type: none; }
+    section { min-height: auto; padding: 72px 24px; }
+    .hero { min-height: 100vh; align-items: flex-start; padding-top: 96px; background-position: 70% center; }
+    .hero h1 { font-size: 52px; white-space: normal; }
+    .features img { height: auto; }
+    .hero .copy { font-size: 28px; }
+    h2 { font-size: 34px; margin-bottom: 28px; }
+    .intro, .faq { grid-template-columns: 1fr; gap: 32px; }
+    .features { grid-template-columns: 1fr; border-top: 0; }
+    .features > div, .features > div + div { padding: 0 0 32px; border-left: 0; border-bottom: 1px solid var(--line); margin-bottom: 32px; }
+    .aimline button { font-size: 14px; padding: 0 4px; }
+    table, thead, tbody, tr, th, td { display: block; }
+    tr:first-child { display: none; }
+    tr { border-bottom: 1px solid var(--line); padding: 12px 0; }
+    th, td { border: 0; padding: 2px 0; }
+    .ticks { display: none; }
+    .bar { padding: 10px 16px; }
+    .bar .name span { display: none; }
+    body { padding-bottom: 64px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="ticks" aria-label="섹션">
+  <a href="#hero">첫 화면<i></i></a>
+  <a href="#intro">소개<i></i></a>
+  <a href="#features">특징<i></i></a>
+  <a href="#flow">한 판의 흐름<i></i></a>
+  <a href="#roadmap">로드맵<i></i></a>
+  <a href="#faq">자주 묻는 질문<i></i></a>
+</nav>
+
+<section id="hero" class="hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <h1>엘리멘탈 브레이커</h1>
+      <p class="copy">상성을 읽고,<br>한 번의 조준으로 깨라.</p>
+    </div>
+  </div>
+</section>
+
+<section id="intro">
+  <div class="wrap intro">
+    <img src="images/intro.png" alt="엘리멘탈 브레이커의 로비 화면과 플레이 화면">
+    <div>
+      <h2>턴마다 내려오는 벽돌, 상성으로 막아내세요.</h2>
+      <ul>
+        <li>속성 상성을 활용해 벽돌을 깨는 모바일 게임입니다.</li>
+        <li>공의 경로를 조준하고 아이템으로 위기를 넘겨보세요.</li>
+        <li>턴마다 내려오는 벽돌을 막으며 기록에 도전하세요.</li>
+      </ul>
+      <p class="tags">#속성상성 &nbsp;#전략적조준 &nbsp;#연쇄타격</p>
+      <p class="maker">제작자: 이창윤 · Unity / C# · <a href="https://github.com/dlckdddbs/Elemental-Breaker">GitHub 저장소</a></p>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>게임의 세 가지 특징</h2>
+    <div class="features">
+      <div>
+        <img src="images/screen-element.png" alt="공 속성을 고르는 실제 플레이 화면">
+        <h3>속성 상성 전략</h3>
+        <p>불은 풀에, 풀은 물에, 물은 불에 강합니다. 유리한 속성으로 맞히면 피해와 골드를 2배로 얻습니다.</p>
+      </div>
+      <div>
+        <img src="images/screen-aim.png" alt="흰 점선 조준선이 보이는 실제 플레이 화면">
+        <h3>조준과 연속 타격</h3>
+        <p>드래그로 방향을 정하고 손을 떼면 공이 발사됩니다. 벽에 튕기는 경로를 이용해 여러 벽돌을 노려보세요.</p>
+      </div>
+      <div>
+        <img src="images/screen-shop.png" alt="상점이 열린 실제 플레이 화면">
+        <h3>아이템 활용</h3>
+        <p>모은 골드로 속성 폭탄, 얼음, 벽돌 속성 변경을 구매합니다. 벽돌이 바닥에 닿기 전에 상황에 맞게 활용해 보세요.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="flow">
+  <div class="wrap">
+    <h2>한 판의 흐름</h2>
+    <div class="aimline" role="tablist">
+      <button class="on" data-step="0" role="tab"><img src="images/ball.png" alt="">1 노린다</button>
+      <button data-step="1" role="tab"><img src="images/ball.png" alt="">2 깬다</button>
+      <button data-step="2" role="tab"><img src="images/ball.png" alt="">3 버틴다</button>
+    </div>
+    <div class="scene" aria-live="polite">
+      <h3 id="scene-title">노린다</h3>
+      <p id="scene-text">드래그로 방향을 정하면 흰 점선이 공의 길을 보여 줍니다.</p>
+      <p class="when" id="scene-when">턴 시작</p>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <h2>로드맵</h2>
+    <table>
+      <tr><th>단계</th><th>결과물</th><th>확인 기준</th><th>페이지에 쓰는 말</th></tr>
+      <tr><td>지금</td><td>웹(WebGL) 빌드: 속성 상성, 조준, 상점 아이템, 이어하기</td><td>링크로 들어가 설치 없이 한 판을 끝까지 플레이할 수 있음</td><td>플레이 가능</td></tr>
+      <tr><td>다음</td><td>플레이 피드백을 반영한 밸런스 조정</td><td>처음 하는 사람이 설명 없이 3턴 이상 진행할 수 있음</td><td>계획 (날짜 미정)</td></tr>
+      <tr><td>출시</td><td>미정</td><td>미정</td><td>미정</td></tr>
+      <tr><td>이후</td><td>미정</td><td>미정</td><td>미정</td></tr>
+    </table>
+    <div class="note">
+      <b>개발자 한마디</b>
+      <p>혼자 Unity로 만들고 있습니다. 상성을 읽고 한 번에 조준하는 재미가 전해지는지 확인하고 싶습니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>자주 묻는 질문</h2>
+    <div class="faq">
+      <div>
+        <details><summary>어떤 게임이고 어디에서 할 수 있나요?</summary><p>불·물·풀 속성 상성을 활용하는 세로형 벽돌깨기 게임입니다. 별도 앱 설치 없이 웹에서 실행하며, 스마트폰 세로 화면에 맞춰 제작했습니다.</p></details>
+        <details><summary>공은 어떻게 조준하고 발사하나요?</summary><p>화면을 누른 채 원하는 방향으로 드래그하고 손을 떼면 발사됩니다. 공이 날아가는 동안 빈 곳을 길게 누르면 2배속으로 진행할 수 있습니다.</p></details>
+        <details><summary>불·물·풀 속성은 어떤 차이가 있나요?</summary><p>상성은 불 → 풀 → 물 → 불 순서입니다. 이기는 속성으로 맞히면 피해와 골드가 2배이고, 불리한 벽돌에 두 번 맞은 공은 그 턴에서 빠집니다.</p></details>
+        <details><summary>아이템은 어떻게 얻고 사용하나요?</summary><p>벽돌을 깨서 모은 골드로 상점에서 아이템을 구매합니다. 속성 폭탄은 벽돌에 피해를 주고, 얼음은 벽돌 하강을 한 번 막으며, 속성 변경은 벽돌의 속성을 바꿉니다.</p></details>
+        <details><summary>언제 게임이 끝나고, 이어하기도 되나요?</summary><p>벽돌이 맨 아래 줄에 닿으면 게임 오버입니다. 진행 상황은 자동 저장되며, 다시 접속하면 로비의 이어하기로 계속할 수 있습니다.</p></details>
+      </div>
+      <div class="cta">
+        <h3>게임 플레이하기</h3>
+        <p>설치 없이 웹 브라우저에서 바로 플레이할 수 있습니다.</p>
+        <a class="btn" href="https://dlckdddbs.github.io/Elemental-Breaker/">게임 플레이하기</a>
+      </div>
+    </div>
+    <footer>
+      <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a> · <a href="https://github.com/dlckdddbs/Elemental-Breaker">GitHub 저장소</a><br>
+      © 2026 이창윤
+    </footer>
+  </div>
+</section>
+
+<div class="bar">
+  <div class="name">엘리멘탈 브레이커<span>웹에서 바로 플레이</span></div>
+  <a class="btn" href="https://dlckdddbs.github.io/Elemental-Breaker/">게임 플레이하기</a>
+</div>
+
+<script>
+  // 한 판의 흐름: 조준선 위의 공을 눌러 장면을 바꿈
+  const scenes = [
+    { title: '노린다', text: '드래그로 방향을 정하면 흰 점선이 공의 길을 보여 줍니다.', when: '턴 시작' },
+    { title: '깬다', text: '벽에 튕긴 공이 벽돌을 연달아 깹니다. 상성이 맞으면 피해가 2배입니다.', when: '발사' },
+    { title: '버틴다', text: '턴이 끝나면 벽돌이 한 줄 내려옵니다. 바닥에 닿기 전에 아이템으로 막으세요.', when: '턴 끝' }
+  ];
+  const stepButtons = document.querySelectorAll('.aimline button');
+  stepButtons.forEach(btn => btn.addEventListener('click', () => {
+    const s = scenes[btn.dataset.step];
+    stepButtons.forEach(b => b.classList.toggle('on', b === btn));
+    document.getElementById('scene-title').textContent = s.title;
+    document.getElementById('scene-text').textContent = s.text;
+    document.getElementById('scene-when').textContent = s.when;
+  }));
+
+  // 섹션 눈금: 지금 보이는 섹션에 공 표시
+  const ticks = document.querySelectorAll('.ticks a');
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      ticks.forEach(t => t.classList.toggle('on', t.getAttribute('href') === '#' + e.target.id));
+    });
+  }, { threshold: 0.55 });
+  document.querySelectorAll('section').forEach(s => io.observe(s));
+</script>
+</body>
+</html>
