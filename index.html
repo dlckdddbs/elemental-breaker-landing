@@ -101,11 +101,18 @@
   .bar .name { font-family: var(--title); font-size: 22px; }
   .bar .name span { font-family: var(--body); font-size: 14px; color: var(--muted); margin-left: 12px; }
 
+  /* 좁은 화면: 벽돌 그림을 아래로 내려 글자와 겹치지 않게, 섹션 눈금은 숨김 */
+  @media (max-width: 1200px) {
+    .hero { align-items: flex-start; padding-top: 120px; background-size: 100% auto; background-position: right bottom; }
+    .ticks { display: none; }
+    section { padding-right: 64px; }
+  }
+
   /* 휴대폰: 섹션 고정을 풀고 위아래로 길게 */
   @media (max-width: 768px) {
     html { scroll-snap-type: none; }
     section { min-height: auto; padding: 72px 24px; }
-    .hero { min-height: 100vh; align-items: flex-start; padding-top: 96px; background-position: 70% center; }
+    .hero { min-height: 100vh; align-items: flex-start; padding-top: 96px; background-size: 180% auto; background-position: right bottom; }
     .hero h1 { font-size: 52px; white-space: normal; }
     .features img { height: auto; }
     .hero .copy { font-size: 28px; }
